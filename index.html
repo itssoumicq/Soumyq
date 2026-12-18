@@ -1,0 +1,1958 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SOUMYQ</title>
+<meta name="claude:search" content="SOUMYQ is a minimalist all-round QR code maker. Pick a type (warehouse location, FNV item label with date and optional serial, text, link, Wi-Fi, contact card, email, phone or SMS, bulk list), fill in a few fields and a black-on-white QR code appears live. Light, airy design with a dark mode. Also called a QR code generator or QR creator.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: slim wordmark bar, scrolling type tabs, form card beside a calm QR preview card. Airy off-white, hairlines, one indigo accent. */
+:root{
+  --bg:#fafbfd; --panel:#ffffff; --fg:#161a2b; --muted:#6a7186; --line:#e7e9f1; --soft:#f1f3f9;
+  --accent:#3d3fd6; --accent-fg:#ffffff; --good:#0f7a3d; --warn:#9a5b00; --field:#ffffff;
+  --font:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1017; --panel:#151922; --fg:#eceff7; --muted:#8e97ad; --line:#252b39; --soft:#1b2030;
+  --accent:#8f94ff; --accent-fg:#0b0d1c; --good:#4cc786; --warn:#e0a84a; --field:#0d1017; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1017; --panel:#151922; --fg:#eceff7; --muted:#8e97ad; --line:#252b39; --soft:#1b2030;
+  --accent:#8f94ff; --accent-fg:#0b0d1c; --good:#4cc786; --warn:#e0a84a; --field:#0d1017; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.mark{font-weight:500;font-size:20px;letter-spacing:.32em;text-transform:uppercase;display:flex;align-items:baseline}
+.mark b{color:var(--accent);font-weight:700;letter-spacing:0;margin-left:.1em}
+.tag{color:var(--muted);font-size:13px;letter-spacing:.02em}
+@media (max-width:560px){.tag{display:none}}
+nav{display:flex;gap:6px;overflow-x:auto;padding:16px 0 4px;scrollbar-width:thin}
+nav button{flex:none;font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer}
+nav button:hover{color:var(--fg);background:var(--soft)}
+nav button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+h1{font-size:26px;font-weight:600;letter-spacing:-.015em;margin:22px 0 4px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:16px;align-items:start}
+@media (max-width:780px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fields .full{grid-column:1/-1}
+label{display:block;font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+input,textarea,select{width:100%;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--fg)}
+textarea{min-height:110px;resize:vertical}
+input.mono{font-family:var(--mono);font-weight:700;font-size:17px;text-transform:uppercase}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
+.chk{display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:500}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.status{margin-top:14px;font-size:13px;display:flex;gap:8px;align-items:center;min-height:20px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.status.ok{color:var(--good)} .status.ok .dot{background:var(--good)}
+.status.off{color:var(--warn)} .status.off .dot{background:var(--warn)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.btn{font:inherit;font-weight:600;font-size:14px;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.qrwrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.qrbox{background:#fff;border-radius:10px;border:1px solid var(--line);width:100%;max-width:320px;aspect-ratio:1;display:grid;place-items:center}
+.qrbox img{display:block;width:100%;height:100%;image-rendering:pixelated}
+.qrbox .empty{color:#6a7186;font-size:14px;padding:20px;text-align:center}
+.short{font-family:var(--mono);font-weight:700;font-size:19px;color:#000;background:#fff;padding:3px 10px;border-radius:6px;min-height:30px}
+.short:empty{display:none}
+.payload{font-family:var(--mono);font-size:12.5px;color:var(--muted);word-break:break-word;text-align:center;max-height:5.5em;overflow:auto;width:100%}
+.opts{display:flex;gap:10px;width:100%;max-width:320px}
+.opts>div{flex:1;min-width:0}
+.opts select{font-size:14px;padding:8px 10px}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 0;text-align:center}
+.err{color:var(--warn);font-size:13px;text-align:center}
+.recent h2{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-family:var(--mono);font-size:13px;padding:5px 9px;border-radius:8px;font-weight:500}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;letter-spacing:.14em;text-transform:uppercase}
+@media (prefers-reduced-motion:no-preference){nav button{transition:background .15s,color .15s}}
+[data-pat=garden]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cg%20transform%3D%27translate%285%2020%29%20rotate%28-30%29%20scale%281%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%232f9e62%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2850%2012%29%20rotate%2840%29%20scale%280.7%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%239ccc3c%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2862%2058%29%20rotate%28150%29%20scale%280.8%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%232f9e62%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2818%2066%29%20rotate%2820%29%20scale%281%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%239ccc3c%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%272%27%20fill%3D%27%23f2a93b%27/%3E%3C/svg%3E");--pa:#1f7a47;--pb:#0b4a2d;--psoft:#f1f8e6;--pbg:#e6f1e2}
+[data-pat=alpona]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%280.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%2845.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%2890.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28135.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28180.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28225.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28270.0%2040%2040%29%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2725%27%20rx%3D%275.7%27%20ry%3D%2715%27%20fill%3D%27%23c2412d%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28315.0%2040%2040%29%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%275%27%20fill%3D%27%23f2a93b%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%2720%27%20fill%3D%27none%27%20stroke%3D%27%23c2412d%27%20stroke-dasharray%3D%271%205%27%20stroke-linecap%3D%27round%27%20stroke-width%3D%272%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%280.0%200%200%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%2890.0%200%200%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28180.0%200%200%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28270.0%200%200%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%280.0%200%2080%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%2890.0%200%2080%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28180.0%200%2080%29%27/%3E%3Cellipse%20cx%3D%270%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28270.0%200%2080%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%280.0%2080%200%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%2890.0%2080%200%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28180.0%2080%200%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%27-8%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28270.0%2080%200%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%280.0%2080%2080%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%2890.0%2080%2080%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28180.0%2080%2080%29%27/%3E%3Cellipse%20cx%3D%2780%27%20cy%3D%2772%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23e07a3f%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28270.0%2080%2080%29%27/%3E%3C/svg%3E");--pa:#c2412d;--pb:#7c1f17;--psoft:#fdf1e4;--pbg:#f8ecdf}
+[data-pat=blossom]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cellipse%20cx%3D%2722%27%20cy%3D%2711%27%20rx%3D%274.18%27%20ry%3D%2711%27%20fill%3D%27%23e75a8d%27%20opacity%3D%270.75%27%20transform%3D%27rotate%280.0%2022%2022%29%27/%3E%3Cellipse%20cx%3D%2722%27%20cy%3D%2711%27%20rx%3D%274.18%27%20ry%3D%2711%27%20fill%3D%27%23e75a8d%27%20opacity%3D%270.75%27%20transform%3D%27rotate%2872.0%2022%2022%29%27/%3E%3Cellipse%20cx%3D%2722%27%20cy%3D%2711%27%20rx%3D%274.18%27%20ry%3D%2711%27%20fill%3D%27%23e75a8d%27%20opacity%3D%270.75%27%20transform%3D%27rotate%28144.0%2022%2022%29%27/%3E%3Cellipse%20cx%3D%2722%27%20cy%3D%2711%27%20rx%3D%274.18%27%20ry%3D%2711%27%20fill%3D%27%23e75a8d%27%20opacity%3D%270.75%27%20transform%3D%27rotate%28216.0%2022%2022%29%27/%3E%3Cellipse%20cx%3D%2722%27%20cy%3D%2711%27%20rx%3D%274.18%27%20ry%3D%2711%27%20fill%3D%27%23e75a8d%27%20opacity%3D%270.75%27%20transform%3D%27rotate%28288.0%2022%2022%29%27/%3E%3Ccircle%20cx%3D%2722%27%20cy%3D%2722%27%20r%3D%273.5%27%20fill%3D%27%23ffd166%27/%3E%3Cellipse%20cx%3D%2762%27%20cy%3D%2752%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%239b6ad6%27%20opacity%3D%270.7%27%20transform%3D%27rotate%280.0%2062%2060%29%27/%3E%3Cellipse%20cx%3D%2762%27%20cy%3D%2752%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%239b6ad6%27%20opacity%3D%270.7%27%20transform%3D%27rotate%2872.0%2062%2060%29%27/%3E%3Cellipse%20cx%3D%2762%27%20cy%3D%2752%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%239b6ad6%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28144.0%2062%2060%29%27/%3E%3Cellipse%20cx%3D%2762%27%20cy%3D%2752%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%239b6ad6%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28216.0%2062%2060%29%27/%3E%3Cellipse%20cx%3D%2762%27%20cy%3D%2752%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%239b6ad6%27%20opacity%3D%270.7%27%20transform%3D%27rotate%28288.0%2062%2060%29%27/%3E%3Ccircle%20cx%3D%2762%27%20cy%3D%2760%27%20r%3D%272.5%27%20fill%3D%27%23ffd166%27/%3E%3Cg%20transform%3D%27translate%2848%2020%29%20rotate%28-25%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2369b578%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%288%2062%29%20rotate%2830%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2369b578%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3C/svg%3E");--pa:#c43b73;--pb:#6d2a78;--psoft:#fdf0f6;--pbg:#f7eaf2}
+[data-pat=marigold]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2784%27%20height%3D%2784%27%20viewBox%3D%270%200%2084%2084%27%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%280.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%2830.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%2860.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%2890.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28120.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28150.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28180.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28210.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28240.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28270.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28300.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2714%27%20rx%3D%276.08%27%20ry%3D%2716%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.85%27%20transform%3D%27rotate%28330.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%280.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%2845.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%2890.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28135.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28180.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28225.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28270.0%2030%2030%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2720%27%20rx%3D%273.8%27%20ry%3D%2710%27%20fill%3D%27%23ea580c%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28315.0%2030%2030%29%27/%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2730%27%20r%3D%274%27%20fill%3D%27%23fde047%27/%3E%3Cg%20transform%3D%27translate%2852%2066%29%20rotate%28-45%29%20scale%280.8%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%233f8f4f%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%280.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%2845.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%2890.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28135.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28180.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28225.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28270.0%2072%2072%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2764%27%20rx%3D%273.04%27%20ry%3D%278%27%20fill%3D%27%23f97316%27%20opacity%3D%270.8%27%20transform%3D%27rotate%28315.0%2072%2072%29%27/%3E%3C/svg%3E");--pa:#c2560c;--pb:#7a2e05;--psoft:#fff5df;--pbg:#fdecd0}
+[data-pat=peacock]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2734%27%20rx%3D%2718%27%20ry%3D%2727%27%20fill%3D%27%2314b8a6%27%20opacity%3D%27.45%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2732%27%20rx%3D%2712%27%20ry%3D%2717%27%20fill%3D%27%2384cc16%27%20opacity%3D%27.7%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2732%27%20rx%3D%278%27%20ry%3D%2711%27%20fill%3D%27%231d4ed8%27/%3E%3Cellipse%20cx%3D%2740%27%20cy%3D%2735%27%20rx%3D%274%27%20ry%3D%275%27%20fill%3D%27%230f172a%27/%3E%3Cpath%20d%3D%27M40%2080Q36%2066%2040%2058M0%2040q10%208%200%2026M80%2040q-10%208%200%2026%27%20fill%3D%27none%27%20stroke%3D%27%230f766e%27%20stroke-width%3D%272%27/%3E%3C/svg%3E");--pa:#0f766e;--pb:#1e3a8a;--psoft:#eafaf7;--pbg:#def2f0}
+[data-pat=waves]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2720%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2720%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2720%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2720%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2720%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2720%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2730%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2730%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2730%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2740%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2740%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2740%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2750%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2750%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2750%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2760%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2760%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2760%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2760%27%20r%3D%2720%27%20fill%3D%27%23fff%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2760%27%20r%3D%2714%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2760%27%20r%3D%278%27%20fill%3D%27none%27%20stroke%3D%27%232563eb%27%20stroke-width%3D%271.6%27%20opacity%3D%27.7%27/%3E%3C/svg%3E");--pa:#1d5fb8;--pb:#102a63;--psoft:#eef5ff;--pbg:#e2edfb}
+[data-pat=festive]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cpath%20d%3D%27M30%208L35%2025L52%2030L35%2035L30%2052L25%2035L8%2030L25%2025Z%27%20fill%3D%27%23e0a526%27/%3E%3Cpath%20d%3D%27M62%2052l3%209%209%203-9%203-3%209-3-9-9-3%209-3Z%27%20fill%3D%27%23a855f7%27/%3E%3Ccircle%20cx%3D%2764%27%20cy%3D%2718%27%20r%3D%274%27%20fill%3D%27%23ec4899%27/%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%2764%27%20r%3D%273%27%20fill%3D%27%2314b8a6%27/%3E%3Ccircle%20cx%3D%2744%27%20cy%3D%2768%27%20r%3D%272%27%20fill%3D%27%23e0a526%27/%3E%3C/svg%3E");--pa:#5b21b6;--pb:#2e1065;--psoft:#f6f0ff;--pbg:#ede5fb}
+[data-pat=lotus]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2792%27%20height%3D%2792%27%20viewBox%3D%270%200%2092%2092%27%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2721%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f9a8d4%27%20transform%3D%27rotate%28-75%2030%2034%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2721%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f9a8d4%27%20transform%3D%27rotate%2875%2030%2034%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2721%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f472b6%27%20transform%3D%27rotate%28-40%2030%2034%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2721%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f472b6%27%20transform%3D%27rotate%2840%2030%2034%29%27/%3E%3Cellipse%20cx%3D%2730%27%20cy%3D%2721%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23db2777%27%20transform%3D%27rotate%280%2030%2034%29%27/%3E%3Cpath%20d%3D%27M8%2037q22%2010%2044%200%27%20stroke%3D%27%2315803d%27%20stroke-width%3D%273%27%20fill%3D%27none%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2763%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f9a8d4%27%20transform%3D%27rotate%28-75%2072%2076%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2763%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f9a8d4%27%20transform%3D%27rotate%2875%2072%2076%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2763%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f472b6%27%20transform%3D%27rotate%28-40%2072%2076%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2763%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23f472b6%27%20transform%3D%27rotate%2840%2072%2076%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2763%27%20rx%3D%276%27%20ry%3D%2714%27%20fill%3D%27%23db2777%27%20transform%3D%27rotate%280%2072%2076%29%27/%3E%3Cpath%20d%3D%27M50%2079q22%2010%2044%200%27%20stroke%3D%27%2315803d%27%20stroke-width%3D%273%27%20fill%3D%27none%27/%3E%3Ccircle%20cx%3D%2768%27%20cy%3D%2720%27%20r%3D%273%27%20fill%3D%27%232dd4bf%27/%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2768%27%20r%3D%273%27%20fill%3D%27%232dd4bf%27/%3E%3C/svg%3E");--pa:#be185d;--pb:#831843;--psoft:#fff0f6;--pbg:#fce4ee}
+[data-pat=paisley]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2790%27%20height%3D%2790%27%20viewBox%3D%270%200%2090%2090%27%3E%3Cg%20transform%3D%27translate%2826%2036%29%20rotate%28-20%29%27%3E%3Cpath%20d%3D%27M0%2020C-20%2020-22-6-4-14C6-18%2012-24%208-30C26-18%2024%2020%200%2020Z%27%20fill%3D%27%239d174d%27/%3E%3Cpath%20d%3D%27M0%2013C-12%2013-12-3-1-7C10-4%2013%2013%200%2013Z%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%271.5%27%20stroke-dasharray%3D%272%203%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%275%27%20r%3D%274%27%20fill%3D%27%23f59e0b%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2868%2066%29%20rotate%28160%29%27%3E%3Cpath%20d%3D%27M0%2020C-20%2020-22-6-4-14C6-18%2012-24%208-30C26-18%2024%2020%200%2020Z%27%20fill%3D%27%230f766e%27/%3E%3Cpath%20d%3D%27M0%2013C-12%2013-12-3-1-7C10-4%2013%2013%200%2013Z%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%271.5%27%20stroke-dasharray%3D%272%203%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%275%27%20r%3D%274%27%20fill%3D%27%23f59e0b%27/%3E%3C/g%3E%3Ccircle%20cx%3D%2768%27%20cy%3D%2718%27%20r%3D%273%27%20fill%3D%27%23d97706%27/%3E%3Ccircle%20cx%3D%2722%27%20cy%3D%2776%27%20r%3D%273%27%20fill%3D%27%23d97706%27/%3E%3C/svg%3E");--pa:#9d174d;--pb:#500724;--psoft:#fff4ec;--pbg:#fbe8de}
+[data-pat=hearts]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2768%27%20height%3D%2768%27%20viewBox%3D%270%200%2068%2068%27%3E%3Cpath%20transform%3D%27translate%2818%2022%29%20rotate%28-15%29%20scale%281%29%27%20d%3D%27M0%206C-14-4-7-16%200-8C7-16%2014-4%200%206Z%27%20fill%3D%27%23f43f5e%27/%3E%3Cpath%20transform%3D%27translate%2852%2052%29%20rotate%2812%29%20scale%281.3%29%27%20d%3D%27M0%206C-14-4-7-16%200-8C7-16%2014-4%200%206Z%27%20fill%3D%27%23fb7185%27/%3E%3Cpath%20transform%3D%27translate%2856%2014%29%20rotate%280%29%20scale%280.6%29%27%20d%3D%27M0%206C-14-4-7-16%200-8C7-16%2014-4%200%206Z%27%20fill%3D%27%23fda4af%27/%3E%3Cpath%20transform%3D%27translate%2816%2058%29%20rotate%2820%29%20scale%280.7%29%27%20d%3D%27M0%206C-14-4-7-16%200-8C7-16%2014-4%200%206Z%27%20fill%3D%27%23e11d48%27/%3E%3C/svg%3E");--pa:#e11d48;--pb:#881337;--psoft:#fff1f2;--pbg:#ffe4e8}
+[data-pat=butterfly]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2796%27%20height%3D%2796%27%20viewBox%3D%270%200%2096%2096%27%3E%3Cg%20transform%3D%27translate%2828%2028%29%20rotate%28-20%29%27%3E%3Cellipse%20cx%3D%27-9%27%20cy%3D%27-6%27%20rx%3D%2710%27%20ry%3D%277%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2830%20-9%20-6%29%27/%3E%3Cellipse%20cx%3D%279%27%20cy%3D%27-6%27%20rx%3D%2710%27%20ry%3D%277%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%28-30%209%20-6%29%27/%3E%3Cellipse%20cx%3D%27-7%27%20cy%3D%276%27%20rx%3D%276%27%20ry%3D%275%27%20fill%3D%27%23f472b6%27/%3E%3Cellipse%20cx%3D%277%27%20cy%3D%276%27%20rx%3D%276%27%20ry%3D%275%27%20fill%3D%27%23f472b6%27/%3E%3Cpath%20d%3D%27M0-9V11M0-9L-5-16M0-9L5-16%27%20stroke%3D%27%233b2a4a%27%20stroke-width%3D%271.8%27%20fill%3D%27none%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2874%2070%29%20rotate%2825%29%27%3E%3Cellipse%20cx%3D%27-9%27%20cy%3D%27-6%27%20rx%3D%2710%27%20ry%3D%277%27%20fill%3D%27%2306b6d4%27%20transform%3D%27rotate%2830%20-9%20-6%29%27/%3E%3Cellipse%20cx%3D%279%27%20cy%3D%27-6%27%20rx%3D%2710%27%20ry%3D%277%27%20fill%3D%27%2306b6d4%27%20transform%3D%27rotate%28-30%209%20-6%29%27/%3E%3Cellipse%20cx%3D%27-7%27%20cy%3D%276%27%20rx%3D%276%27%20ry%3D%275%27%20fill%3D%27%23facc15%27/%3E%3Cellipse%20cx%3D%277%27%20cy%3D%276%27%20rx%3D%276%27%20ry%3D%275%27%20fill%3D%27%23facc15%27/%3E%3Cpath%20d%3D%27M0-9V11M0-9L-5-16M0-9L5-16%27%20stroke%3D%27%233b2a4a%27%20stroke-width%3D%271.8%27%20fill%3D%27none%27/%3E%3C/g%3E%3Ccircle%20cx%3D%2772%27%20cy%3D%2722%27%20r%3D%272.5%27%20fill%3D%27%23f472b6%27/%3E%3Ccircle%20cx%3D%2724%27%20cy%3D%2774%27%20r%3D%272.5%27%20fill%3D%27%238b5cf6%27/%3E%3C/svg%3E");--pa:#6d28d9;--pb:#3b0764;--psoft:#f7f3ff;--pbg:#eee7fd}
+[data-pat=sunflower]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2790%27%20height%3D%2790%27%20viewBox%3D%270%200%2090%2090%27%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%280.0%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%2825.714285714285715%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%2851.42857142857143%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%2877.14285714285714%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28102.85714285714286%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28128.57142857142858%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28154.28571428571428%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28180.0%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28205.71428571428572%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28231.42857142857144%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28257.14285714285717%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28282.8571428571429%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28308.57142857142856%2032%2032%29%27/%3E%3Cellipse%20cx%3D%2732%27%20cy%3D%2715%27%20rx%3D%276.46%27%20ry%3D%2717%27%20fill%3D%27%23facc15%27%20opacity%3D%270.95%27%20transform%3D%27rotate%28334.2857142857143%2032%2032%29%27/%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2732%27%20r%3D%278%27%20fill%3D%27%2378350f%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%280.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%2836.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%2872.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28108.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28144.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28180.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28216.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28252.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28288.0%2072%2070%29%27/%3E%3Cellipse%20cx%3D%2772%27%20cy%3D%2761%27%20rx%3D%273.42%27%20ry%3D%279%27%20fill%3D%27%23fbbf24%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28324.0%2072%2070%29%27/%3E%3Ccircle%20cx%3D%2772%27%20cy%3D%2770%27%20r%3D%274%27%20fill%3D%27%2392400e%27/%3E%3Cg%20transform%3D%27translate%2852%2018%29%20rotate%28-30%29%20scale%280.8%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2365a30d%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%288%2072%29%20rotate%2825%29%20scale%280.8%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2365a30d%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3C/svg%3E");--pa:#a16207;--pb:#451a03;--psoft:#fefce8;--pbg:#fdf6c9}
+[data-pat=kantha]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2760%27%20height%3D%2760%27%20viewBox%3D%270%200%2060%2060%27%3E%3Cpath%20d%3D%27M30%204L56%2030L30%2056L4%2030Z%27%20fill%3D%27none%27%20stroke%3D%27%23dc2626%27%20stroke-width%3D%272.5%27%20stroke-dasharray%3D%275%204%27/%3E%3Cpath%20d%3D%27M30%2016L44%2030L30%2044L16%2030Z%27%20fill%3D%27none%27%20stroke%3D%27%231d4ed8%27%20stroke-width%3D%272.5%27%20stroke-dasharray%3D%274%203%27/%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2730%27%20r%3D%274%27%20fill%3D%27%23f59e0b%27/%3E%3Cpath%20d%3D%27M-6%200H6M0-6V6M54%200H66M60-6V6M-6%2060H6M0%2054V66M54%2060H66M60%2054V66%27%20stroke%3D%27%2315803d%27%20stroke-width%3D%272%27/%3E%3C/svg%3E");--pa:#1e40af;--pb:#172554;--psoft:#fdfaf3;--pbg:#f5efe0}
+[data-pat=tulip]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2796%27%20height%3D%2796%27%20viewBox%3D%270%200%2096%2096%27%3E%3Cpath%20d%3D%27M26%2034V56%27%20stroke%3D%27%2316a34a%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M14%2012L21%2019L26%209L31%2019L38%2012Q41%2035%2026%2035Q11%2035%2014%2012Z%27%20fill%3D%27%23f43f5e%27/%3E%3Cg%20transform%3D%27translate%2826%2054%29%20rotate%28-40%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2322c55e%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cpath%20d%3D%27M70%2062V84%27%20stroke%3D%27%2316a34a%27%20stroke-width%3D%273%27/%3E%3Cpath%20d%3D%27M58%2040L65%2047L70%2037L75%2047L82%2040Q85%2063%2070%2063Q55%2063%2058%2040Z%27%20fill%3D%27%23a855f7%27/%3E%3Cg%20transform%3D%27translate%2870%2082%29%20rotate%28-40%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2322c55e%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3C/svg%3E");--pa:#be123c;--pb:#4c0519;--psoft:#fff5f5;--pbg:#ffe9ea}
+[data-pat=cherry]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2792%27%20height%3D%2792%27%20viewBox%3D%270%200%2092%2092%27%3E%3Cpath%20d%3D%27M19%2038Q24%2018%2036%2012Q34%2026%2038%2040%27%20stroke%3D%27%233f7d20%27%20stroke-width%3D%272%27%20fill%3D%27none%27/%3E%3Ccircle%20cx%3D%2719%27%20cy%3D%2742%27%20r%3D%278%27%20fill%3D%27%23dc2626%27/%3E%3Ccircle%20cx%3D%2738%27%20cy%3D%2744%27%20r%3D%278%27%20fill%3D%27%23b91c1c%27/%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2739%27%20r%3D%272%27%20fill%3D%27%23fff%27/%3E%3Cg%20transform%3D%27translate%2836%2012%29%20rotate%28-15%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2365a30d%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cpath%20d%3D%27M61%2076Q66%2056%2078%2050Q76%2064%2080%2078%27%20stroke%3D%27%233f7d20%27%20stroke-width%3D%272%27%20fill%3D%27none%27/%3E%3Ccircle%20cx%3D%2761%27%20cy%3D%2780%27%20r%3D%278%27%20fill%3D%27%23dc2626%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2782%27%20r%3D%278%27%20fill%3D%27%23b91c1c%27/%3E%3Ccircle%20cx%3D%2758%27%20cy%3D%2777%27%20r%3D%272%27%20fill%3D%27%23fff%27/%3E%3Cg%20transform%3D%27translate%2878%2050%29%20rotate%28-15%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2365a30d%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Ccircle%20cx%3D%2768%27%20cy%3D%2718%27%20r%3D%273%27%20fill%3D%27%23f9a8d4%27/%3E%3Ccircle%20cx%3D%2722%27%20cy%3D%2774%27%20r%3D%273%27%20fill%3D%27%23f9a8d4%27/%3E%3C/svg%3E");--pa:#b91c1c;--pb:#450a0a;--psoft:#fff7f5;--pbg:#feeae6}
+[data-pat=night]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2790%27%20height%3D%2790%27%20viewBox%3D%270%200%2090%2090%27%3E%3Crect%20width%3D%2790%27%20height%3D%2790%27%20fill%3D%27%231e1b4b%27/%3E%3Cpath%20d%3D%27M30%2014A18%2018%200%201%200%2046%2042A14%2014%200%201%201%2030%2014Z%27%20fill%3D%27%23fde68a%27/%3E%3Cpath%20transform%3D%27translate%2866%2022%29%20scale%280.7%29%27%20d%3D%27M0-12Q2-2%2012%200Q2%202%200%2012Q-2%202-12%200Q-2-2%200-12Z%27%20fill%3D%27%23fff%27/%3E%3Cpath%20transform%3D%27translate%2862%2066%29%20scale%281%29%27%20d%3D%27M0-12Q2-2%2012%200Q2%202%200%2012Q-2%202-12%200Q-2-2%200-12Z%27%20fill%3D%27%23fbbf24%27/%3E%3Cpath%20transform%3D%27translate%2820%2070%29%20scale%280.5%29%27%20d%3D%27M0-12Q2-2%2012%200Q2%202%200%2012Q-2%202-12%200Q-2-2%200-12Z%27%20fill%3D%27%23c4b5fd%27/%3E%3Ccircle%20cx%3D%2744%27%20cy%3D%2778%27%20r%3D%271.5%27%20fill%3D%27%23fff%27/%3E%3Ccircle%20cx%3D%2782%27%20cy%3D%2746%27%20r%3D%271.5%27%20fill%3D%27%23fff%27/%3E%3C/svg%3E");--pa:#4338ca;--pb:#1e1b4b;--psoft:#f3f3ff;--pbg:#e8e8fc}
+[data-pat=confetti]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2776%27%20height%3D%2776%27%20viewBox%3D%270%200%2076%2076%27%3E%3Crect%20x%3D%278%27%20y%3D%2710%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%23ef4444%27%20transform%3D%27rotate%2830%208%2010%29%27/%3E%3Crect%20x%3D%2736%27%20y%3D%276%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%233b82f6%27%20transform%3D%27rotate%28-40%2036%206%29%27/%3E%3Crect%20x%3D%2760%27%20y%3D%2718%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%2322c55e%27%20transform%3D%27rotate%2870%2060%2018%29%27/%3E%3Crect%20x%3D%2718%27%20y%3D%2738%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%23f59e0b%27%20transform%3D%27rotate%28-20%2018%2038%29%27/%3E%3Crect%20x%3D%2748%27%20y%3D%2736%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%23a855f7%27%20transform%3D%27rotate%2845%2048%2036%29%27/%3E%3Crect%20x%3D%2768%27%20y%3D%2752%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%23ec4899%27%20transform%3D%27rotate%28-60%2068%2052%29%27/%3E%3Crect%20x%3D%2710%27%20y%3D%2762%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%2314b8a6%27%20transform%3D%27rotate%2855%2010%2062%29%27/%3E%3Crect%20x%3D%2736%27%20y%3D%2762%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%23ef4444%27%20transform%3D%27rotate%28-10%2036%2062%29%27/%3E%3Crect%20x%3D%2758%27%20y%3D%2770%27%20width%3D%2711%27%20height%3D%275%27%20rx%3D%272%27%20fill%3D%27%233b82f6%27%20transform%3D%27rotate%2825%2058%2070%29%27/%3E%3Ccircle%20cx%3D%2728%27%20cy%3D%2722%27%20r%3D%273%27%20fill%3D%27%23ec4899%27/%3E%3Ccircle%20cx%3D%2768%27%20cy%3D%2738%27%20r%3D%273%27%20fill%3D%27%23f59e0b%27/%3E%3Ccircle%20cx%3D%2726%27%20cy%3D%2752%27%20r%3D%273%27%20fill%3D%27%2322c55e%27/%3E%3C/svg%3E");--pa:#c026d3;--pb:#4a044e;--psoft:#fefaff;--pbg:#f8effb}
+[data-pat=jaali]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2760%27%20height%3D%2760%27%20viewBox%3D%270%200%2060%2060%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23b8860b%27%20stroke-width%3D%272%27%3E%3Ccircle%20cx%3D%270%27%20cy%3D%270%27%20r%3D%2730%27/%3E%3Ccircle%20cx%3D%2760%27%20cy%3D%270%27%20r%3D%2730%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2760%27%20r%3D%2730%27/%3E%3Ccircle%20cx%3D%2760%27%20cy%3D%2760%27%20r%3D%2730%27/%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2730%27%20r%3D%2730%27/%3E%3C/g%3E%3Cpath%20d%3D%27M30%2018L36%2030L30%2042L24%2030Z%27%20fill%3D%27%230f766e%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2730%27%20r%3D%273%27%20fill%3D%27%23be123c%27/%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%270%27%20r%3D%273%27%20fill%3D%27%23be123c%27/%3E%3C/svg%3E");--pa:#0f5e59;--pb:#042f2e;--psoft:#fffbea;--pbg:#f8f0d6}
+
+[hidden]{display:none!important}
+body{position:relative;background:var(--bg)}
+body::before{content:"";position:fixed;inset:0;background:var(--pat) 0 0/120px;opacity:.16;pointer-events:none;z-index:-1}
+:root{--bg:#fafbfd}
+html{background:var(--bg)}
+body{background:transparent}
+body[data-pat]{--accent:var(--pa)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-pat]{--accent:color-mix(in srgb,var(--pa) 40%,#fff)}}
+:root[data-theme="dark"] body[data-pat]{--accent:color-mix(in srgb,var(--pa) 40%,#fff)}
+header{border:0;border-radius:18px;padding:18px 20px;background:var(--pat) 0 0/70px;position:relative;isolation:isolate}
+header::before{content:"";position:absolute;inset:7px;border-radius:12px;background:var(--panel);border:1.5px solid var(--accent);z-index:-1}
+header .mark,header .tag{padding:0 6px}
+.card{border-radius:18px;box-shadow:0 10px 30px #0000000f;border-top:5px solid var(--accent)}
+.qrbox{padding:14px;background:var(--pat) 0 0/64px;border:2px solid var(--accent);border-radius:20px}
+.qrbox img,.qrbox .empty{background:#fff;border-radius:10px}
+.qrbox .empty{width:100%;height:100%;display:grid;place-items:center}
+.btn.primary,nav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.patpick{display:flex;gap:10px;align-items:center;margin-top:14px}
+.patpick label{margin:0}.patpick select{width:auto;flex:1;max-width:300px}
+#printer{margin-top:16px}
+#printer h2{margin:0 0 12px;font-size:18px}
+.popts{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.popts>div{flex:1 1 150px}
+#info{color:var(--muted);font-size:13px;margin:10px 0}
+#pages{display:flex;flex-direction:column;align-items:center;gap:18px}
+.a4{width:210mm;height:296mm;flex:none;position:relative;padding:12mm;display:grid;gap:4mm;grid-template-columns:repeat(var(--c),minmax(0,1fr));grid-template-rows:repeat(var(--r),minmax(0,1fr));overflow:hidden;background:var(--pat) 0 0/22mm,var(--psoft);box-shadow:0 8px 28px #0002;color:#000}
+.a4::before{content:"";position:absolute;inset:6mm;background:#fffdf8;border-radius:5mm;border:.8mm solid var(--pa)}
+.lbl{position:relative;min-height:0;display:flex;flex-direction:column;align-items:center;gap:1mm;padding:1.6mm;text-align:center;overflow:hidden;background:var(--psoft);border:.9mm double var(--pa);border-radius:5mm}
+.lbl::before,.lbl::after{content:"";position:absolute;width:9mm;height:9mm;bottom:.3mm;left:.3mm;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2740%27%20height%3D%2740%27%20viewBox%3D%270%200%2040%2040%27%3E%3Cg%20transform%3D%27translate%284%2036%29%20rotate%28-80%29%20scale%281%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%232f9e62%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%284%2036%29%20rotate%28-10%29%20scale%281%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%238bc34a%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%284%2036%29%20rotate%28-45%29%20scale%280.8%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%231f7a47%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Ccircle%20cx%3D%277%27%20cy%3D%2733%27%20r%3D%274%27%20fill%3D%27%23f2a93b%27/%3E%3C/svg%3E") 0 0/contain no-repeat}
+.lbl::after{left:auto;right:.3mm;transform:scaleX(-1)}
+.lname{width:100%;flex:none;padding:1.6mm 1mm;font-weight:700;font-size:var(--fs);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:linear-gradient(135deg,var(--pa),var(--pb));border-radius:3mm 3mm 6mm 6mm}
+.band1 .lname{background:#f8c552;color:#3a2400}.band2 .lname{background:#9d174d}.band3 .lname{background:#1e3a8a}
+.lqr{flex:1;min-height:0;aspect-ratio:1;max-width:100%;background:#fff;border:.3mm solid #d9a93e;border-radius:2mm}
+.lqr svg{display:block;width:100%;height:100%}
+.lcode{flex:none;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 var(--cs) var(--mono);background:#fff;border:.2mm solid var(--pa);border-radius:9mm;padding:.3mm 1.2mm;position:relative;z-index:1}
+.a4.dense{gap:1.6mm;padding:8.5mm}
+.dense .lbl{padding:.7mm;gap:.5mm;border-width:.6mm;border-radius:2.6mm}
+.dense .lbl::before,.dense .lbl::after{width:4.2mm;height:4.2mm}
+.dense .lname{padding:.9mm .5mm;border-radius:1.6mm 1.6mm 3mm 3mm}
+.dense .lcode{letter-spacing:-.03em;padding:.2mm .6mm}
+@page{size:A4 portrait;margin:0}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#fff!important;margin:0;padding:0!important}
+  body::before,header,nav,h1,.sub,.grid,.patpick,footer,#printer>h2,.popts,#info{display:none!important}
+  .wrap{max-width:none;margin:0}
+  #printer{margin:0;padding:0;border:0;box-shadow:none;background:none}
+  #pages{display:block;zoom:1!important}
+  .a4{box-shadow:none;margin:0 auto;break-after:page;break-inside:avoid}
+  .a4:last-child{break-after:auto}
+}
+
+header{background:none!important;padding:6px 2px 16px;border-radius:0;border-bottom:1px solid var(--line)}
+header::before{display:none}
+#patSel{display:none}
+.lux{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px;max-width:520px}
+.lux button{font:600 13px var(--font);letter-spacing:.16em;text-transform:uppercase;padding:14px 6px;border-radius:14px;cursor:pointer;color:#f7e3a3;background:linear-gradient(145deg,#2a2a33,#0e0e13);border:1px solid #c9a44c;box-shadow:inset 0 1px 0 #ffffff26,inset 0 0 0 3px #0e0e13,inset 0 0 0 4px #c9a44c55,0 8px 20px #0000002e}
+.lux button:hover{filter:brightness(1.2)}
+.lux button[aria-expanded="true"]{color:#1c1606;background:linear-gradient(145deg,#fbe9a8,#c99a35);box-shadow:0 8px 20px #c99a3555}
+#patName{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
+.drawer{margin-top:10px;padding:14px;border-radius:16px;border:1px solid #c9a44c;background:var(--panel)}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+#gallery button{font:600 11px var(--font);color:var(--fg);background:none;border:1px solid var(--line);border-radius:12px;padding:5px;cursor:pointer}
+#gallery button[aria-pressed="true"]{border:2px solid #c9a44c}
+#gallery i{display:block;height:56px;border-radius:8px;margin-bottom:4px;background:var(--pat) 0 0/38px,var(--psoft)}
+#custom{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end}
+#custom input[type=color]{height:44px;padding:4px}
+
+[data-pat=rangoli]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cpath%20d%3D%27M40%208L58%2040L40%2072L22%2040Z%27%20fill%3D%27none%27%20stroke%3D%27%23e11d48%27%20stroke-width%3D%272.500%27/%3E%3Cpath%20d%3D%27M40%2022L50%2040L40%2058L30%2040Z%27%20fill%3D%27%23f59e0b%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2740%27%20r%3D%274%27%20fill%3D%27%237c3aed%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%270%27%20r%3D%276%27%20fill%3D%27%2314b8a6%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%270%27%20r%3D%276%27%20fill%3D%27%2314b8a6%27/%3E%3Ccircle%20cx%3D%270%27%20cy%3D%2780%27%20r%3D%276%27%20fill%3D%27%2314b8a6%27/%3E%3Ccircle%20cx%3D%2780%27%20cy%3D%2780%27%20r%3D%276%27%20fill%3D%27%2314b8a6%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%273%27%20r%3D%273%27%20fill%3D%27%23e11d48%27/%3E%3Ccircle%20cx%3D%2740%27%20cy%3D%2777%27%20r%3D%273%27%20fill%3D%27%23e11d48%27/%3E%3Ccircle%20cx%3D%273%27%20cy%3D%2740%27%20r%3D%273%27%20fill%3D%27%23e11d48%27/%3E%3Ccircle%20cx%3D%2777%27%20cy%3D%2740%27%20r%3D%273%27%20fill%3D%27%23e11d48%27/%3E%3C/svg%3E");--pa:#be123c;--pb:#581c87;--psoft:#fff7f2;--pbg:#fde9e1}
+[data-pat=mandala]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2790%27%20height%3D%2790%27%20viewBox%3D%270%200%2090%2090%27%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%280.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%2830.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%2860.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%2890.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28120.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28150.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28180.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28210.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28240.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28270.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28300.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2725%27%20rx%3D%277.6%27%20ry%3D%2720%27%20fill%3D%27%237c3aed%27%20opacity%3D%270.45%27%20transform%3D%27rotate%28330.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%280.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%2830.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%2860.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%2890.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28120.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28150.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28180.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28210.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28240.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28270.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28300.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2732%27%20rx%3D%274.94%27%20ry%3D%2713%27%20fill%3D%27%23ec4899%27%20opacity%3D%270.65%27%20transform%3D%27rotate%28330.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%280.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%2845.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%2890.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28135.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28180.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28225.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28270.0%2045%2045%29%27/%3E%3Cellipse%20cx%3D%2745%27%20cy%3D%2738%27%20rx%3D%272.66%27%20ry%3D%277%27%20fill%3D%27%23f59e0b%27%20opacity%3D%270.9%27%20transform%3D%27rotate%28315.0%2045%2045%29%27/%3E%3Ccircle%20cx%3D%2745%27%20cy%3D%2745%27%20r%3D%273%27%20fill%3D%27%23fff%27/%3E%3C/svg%3E");--pa:#6d28d9;--pb:#3b0764;--psoft:#faf5ff;--pbg:#f1e7fb}
+[data-pat=strawberry]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2784%27%20height%3D%2784%27%20viewBox%3D%270%200%2084%2084%27%3E%3Cg%20transform%3D%27translate%2824%2028%29%20scale%281.1%29%27%3E%3Cpath%20d%3D%27M-14-8Q0-14%2014-8Q12%2014%200%2022Q-12%2014-14-8Z%27%20fill%3D%27%23e11d48%27/%3E%3Ccircle%20cx%3D%27-6%27%20cy%3D%27-2%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%272%27%20cy%3D%27-3%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%277%27%20cy%3D%273%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%27-3%27%20cy%3D%275%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%272%27%20cy%3D%2710%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%27-7%27%20cy%3D%278%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Cpath%20d%3D%27M-9-9L0-16L9-9L0-6Z%27%20fill%3D%27%2316a34a%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2862%2064%29%20scale%280.9%29%27%3E%3Cpath%20d%3D%27M-14-8Q0-14%2014-8Q12%2014%200%2022Q-12%2014-14-8Z%27%20fill%3D%27%23e11d48%27/%3E%3Ccircle%20cx%3D%27-6%27%20cy%3D%27-2%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%272%27%20cy%3D%27-3%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%277%27%20cy%3D%273%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%27-3%27%20cy%3D%275%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%272%27%20cy%3D%2710%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Ccircle%20cx%3D%27-7%27%20cy%3D%278%27%20r%3D%271.3%27%20fill%3D%27%23fde68a%27/%3E%3Cpath%20d%3D%27M-9-9L0-16L9-9L0-6Z%27%20fill%3D%27%2316a34a%27/%3E%3C/g%3E%3Ccircle%20cx%3D%2764%27%20cy%3D%2718%27%20r%3D%272.500%27%20fill%3D%27%23fda4af%27/%3E%3Ccircle%20cx%3D%2718%27%20cy%3D%2770%27%20r%3D%272.500%27%20fill%3D%27%23fda4af%27/%3E%3C/svg%3E");--pa:#be123c;--pb:#4c0519;--psoft:#fff5f6;--pbg:#ffe6e9}
+[data-pat=lavender]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2772%27%20height%3D%2772%27%20viewBox%3D%270%200%2072%2072%27%3E%3Cpath%20d%3D%27M20%2058V8%27%20stroke%3D%27%234d7c0f%27%20stroke-width%3D%272%27%20fill%3D%27none%27/%3E%3Cellipse%20cx%3D%2725%27%20cy%3D%2712%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2825%2025%2012%29%27/%3E%3Cellipse%20cx%3D%2715%27%20cy%3D%2720%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%28-25%2015%2020%29%27/%3E%3Cellipse%20cx%3D%2725%27%20cy%3D%2728%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2825%2025%2028%29%27/%3E%3Cellipse%20cx%3D%2715%27%20cy%3D%2736%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%28-25%2015%2036%29%27/%3E%3Cellipse%20cx%3D%2725%27%20cy%3D%2744%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2825%2025%2044%29%27/%3E%3Cpath%20d%3D%27M52%2072V22%27%20stroke%3D%27%234d7c0f%27%20stroke-width%3D%272%27%20fill%3D%27none%27/%3E%3Cellipse%20cx%3D%2757%27%20cy%3D%2726%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2825%2057%2026%29%27/%3E%3Cellipse%20cx%3D%2747%27%20cy%3D%2734%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%28-25%2047%2034%29%27/%3E%3Cellipse%20cx%3D%2757%27%20cy%3D%2742%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2825%2057%2042%29%27/%3E%3Cellipse%20cx%3D%2747%27%20cy%3D%2750%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%28-25%2047%2050%29%27/%3E%3Cellipse%20cx%3D%2757%27%20cy%3D%2758%27%20rx%3D%273.5%27%20ry%3D%276%27%20fill%3D%27%238b5cf6%27%20transform%3D%27rotate%2825%2057%2058%29%27/%3E%3C/svg%3E");--pa:#6d28d9;--pb:#2e1065;--psoft:#f8f5ff;--pbg:#efe9fc}
+[data-pat=citrus]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2784%27%20height%3D%2784%27%20viewBox%3D%270%200%2084%2084%27%3E%3Cg%20transform%3D%27translate%2822%2022%29%27%3E%3Ccircle%20r%3D%2716%27%20fill%3D%27%23fb923c%27%20stroke%3D%27%23f97316%27%20stroke-width%3D%273%27/%3E%3Ccircle%20r%3D%2712%27%20fill%3D%27%23fed7aa%27/%3E%3Cpath%20d%3D%27M-12%200H12M0-12V12M-8.500-8.500L8.500%208.500M-8.500%208.500L8.500-8.500%27%20stroke%3D%27%23fff%27%20stroke-width%3D%271.600%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2862%2060%29%27%3E%3Ccircle%20r%3D%2716%27%20fill%3D%27%23fb923c%27%20stroke%3D%27%23f97316%27%20stroke-width%3D%273%27/%3E%3Ccircle%20r%3D%2712%27%20fill%3D%27%23fed7aa%27/%3E%3Cpath%20d%3D%27M-12%200H12M0-12V12M-8.500-8.500L8.500%208.500M-8.500%208.500L8.500-8.500%27%20stroke%3D%27%23fff%27%20stroke-width%3D%271.600%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%2852%2012%29%20rotate%28-30%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2316a34a%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3Cg%20transform%3D%27translate%288%2062%29%20rotate%2840%29%20scale%280.6%29%27%3E%3Cpath%20d%3D%27M0%200C8-10%2022-10%2030%200C22%2010%208%2010%200%200Z%27%20fill%3D%27%2316a34a%27/%3E%3Cpath%20d%3D%27M2%200H26%27%20stroke%3D%27%23fff%27%20stroke-width%3D%27.8%27/%3E%3C/g%3E%3C/svg%3E");--pa:#c2410c;--pb:#7c2d12;--psoft:#fff7ed;--pbg:#ffead3}
+[data-pat=snowflake]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2770%27%20height%3D%2770%27%20viewBox%3D%270%200%2070%2070%27%3E%3Cg%20stroke%3D%27%233b82f6%27%20stroke-width%3D%272.200%27%20stroke-linecap%3D%27round%27%20fill%3D%27none%27%3E%3Cpath%20d%3D%27M35%208V62M12%2021.500L58%2048.500M12%2048.500L58%2021.500%27/%3E%3Cpath%20d%3D%27M30%2012L35%2017L40%2012M30%2058L35%2053L40%2058%27/%3E%3C/g%3E%3Ccircle%20cx%3D%2735%27%20cy%3D%2735%27%20r%3D%273%27%20fill%3D%27%2393c5fd%27/%3E%3Ccircle%20cx%3D%274%27%20cy%3D%274%27%20r%3D%272%27%20fill%3D%27%2393c5fd%27/%3E%3Ccircle%20cx%3D%2766%27%20cy%3D%2766%27%20r%3D%272%27%20fill%3D%27%2393c5fd%27/%3E%3C/svg%3E");--pa:#2563eb;--pb:#0c1e5b;--psoft:#f0f7ff;--pbg:#e3eefb}
+[data-pat=deco]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2760%27%20height%3D%2760%27%20viewBox%3D%270%200%2060%2060%27%3E%3Cpath%20d%3D%27M30%200L60%2030L30%2060L0%2030Z%27%20fill%3D%27none%27%20stroke%3D%27%23b8860b%27%20stroke-width%3D%272%27/%3E%3Cpath%20d%3D%27M30%2014L46%2030L30%2046L14%2030Z%27%20fill%3D%27%230f766e%27%20opacity%3D%27.9%27/%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2730%27%20r%3D%273%27%20fill%3D%27%23fbbf24%27/%3E%3C/svg%3E");--pa:#0f4c5c;--pb:#08262e;--psoft:#f8f6ec;--pbg:#eeead7}
+[data-pat=chevron]{--pat:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2760%27%20height%3D%2760%27%20viewBox%3D%270%200%2060%2060%27%3E%3Cpath%20d%3D%27M0%2015L15%200L30%2015L45%200L60%2015%27%20stroke%3D%27%23f97316%27%20stroke-width%3D%275%27%20fill%3D%27none%27/%3E%3Cpath%20d%3D%27M0%2035L15%2020L30%2035L45%2020L60%2035%27%20stroke%3D%27%2314b8a6%27%20stroke-width%3D%275%27%20fill%3D%27none%27/%3E%3Cpath%20d%3D%27M0%2055L15%2040L30%2055L45%2040L60%2055%27%20stroke%3D%27%236366f1%27%20stroke-width%3D%275%27%20fill%3D%27none%27/%3E%3C/svg%3E");--pa:#ea580c;--pb:#7c2d12;--psoft:#fff8f0;--pbg:#ffeedc}
+/* ===== Redesign: aurora glass ===== */
+:root{--bg:#fde8ef;--glass:rgba(255,255,255,.62);--panel:rgba(255,255,255,.55);--fg:#2b1730;--muted:#7d6580;--line:rgba(255,255,255,.8);--soft:rgba(255,255,255,.5);--field:rgba(255,255,255,.7);--shadow:#a0407030;--g1:38%;--g2:28%}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0720;--glass:rgba(26,17,62,.68);--panel:rgba(255,255,255,.07);--fg:#f2eeff;--muted:#a99fcb;--line:rgba(255,255,255,.15);--soft:rgba(255,255,255,.08);--field:rgba(255,255,255,.07);--shadow:#00000070;--g1:58%;--g2:46%;--good:#4cc786;--warn:#e0a84a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a0720;--glass:rgba(26,17,62,.68);--panel:rgba(255,255,255,.07);--fg:#f2eeff;--muted:#a99fcb;--line:rgba(255,255,255,.15);--soft:rgba(255,255,255,.08);--field:rgba(255,255,255,.07);--shadow:#00000070;--g1:58%;--g2:46%;--good:#4cc786;--warn:#e0a84a;color-scheme:dark}
+html{background:var(--bg)}
+body{padding-block:22px 48px}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;opacity:1;background:
+  radial-gradient(60% 38% at 90% 4%,color-mix(in srgb,var(--pa) var(--g1),transparent),transparent 72%),
+  radial-gradient(55% 40% at 0% 38%,color-mix(in srgb,var(--pb) var(--g2),transparent),transparent 72%),
+  radial-gradient(60% 40% at 95% 95%,color-mix(in srgb,var(--pa) var(--g2),transparent),transparent 72%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--pat) 0 0/120px;opacity:.06}
+header{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 14px;border:0}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{width:46px;height:46px;filter:drop-shadow(0 8px 14px color-mix(in srgb,var(--pa) 50%,transparent))}
+.mark{font-size:32px;font-weight:800;letter-spacing:.03em;text-transform:none;line-height:1}
+.mark b{color:var(--accent);margin-left:0}
+.tbtn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--fg);background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 22px var(--shadow)}
+.tbtn svg{width:21px;height:21px}
+nav{background:var(--glass);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:1px solid var(--line);border-radius:999px;padding:6px;gap:2px;margin-top:8px;box-shadow:0 14px 36px var(--shadow);scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{display:flex;align-items:center;gap:8px;padding:11px 16px;color:var(--fg);font-weight:600;white-space:nowrap}
+nav button svg{width:18px;height:18px;flex:none}
+nav button:hover{background:var(--soft);color:var(--fg)}
+nav button[aria-selected="true"]{background:linear-gradient(135deg,var(--pa),color-mix(in srgb,var(--pa) 55%,var(--pb)));color:#fff;border-color:transparent;box-shadow:0 8px 22px color-mix(in srgb,var(--pa) 45%,transparent)}
+h1{font-size:clamp(28px,6vw,38px);font-weight:700;margin:26px 0 4px}
+.sub{margin:0 0 22px}
+.sub::after{content:"";display:block;width:58px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--pa),var(--accent));margin-top:12px}
+.card{background:var(--glass);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);border:1px solid var(--line);border-radius:30px;padding:24px;box-shadow:0 24px 60px var(--shadow),inset 0 1px 0 #ffffff55}
+#previewCard{background:linear-gradient(var(--glass),var(--glass)),linear-gradient(var(--glass),var(--glass)),var(--pat) 0 0/90px}
+#printer{backdrop-filter:none;-webkit-backdrop-filter:none}
+label{color:var(--muted)}
+input,textarea,select{border-radius:16px;border:1px solid var(--line);background-color:var(--field);color:var(--fg);padding:13px 16px;box-shadow:inset 0 1px 3px #0000000d}
+select{-webkit-appearance:none;appearance:none;padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%239a8aa6%27%20stroke-width%3D%272.5%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27m6%209%206%206%206-6%27/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 15px center;background-size:16px}
+select option{color:#241530;background:#fff}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
+label[for^="f-location-"]::before{content:"";display:inline-block;width:19px;height:19px;margin-right:8px;vertical-align:-5px;background:var(--accent);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+label[for="f-location-pod"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M12%203l8%204.5v9L12%2021l-8-4.5v-9z%22/%3E%3Cpath%20d%3D%22M4%207.5%2012%2012l8-4.5M12%2012v9%22/%3E%3C/svg%3E")}
+label[for="f-location-aisle"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22m12%203%209%205-9%205-9-5z%22/%3E%3Cpath%20d%3D%22m3%2013%209%205%209-5%22/%3E%3C/svg%3E")}
+label[for="f-location-rack"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22/%3E%3Crect%20x%3D%2213%22%20y%3D%224%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22/%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2213%22%20width%3D%227%22%20height%3D%227%22%20rx%3D%221.5%22/%3E%3C/svg%3E")}
+label[for="f-location-bin"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13%22/%3E%3C/svg%3E")}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;padding:13px 20px;background:var(--glass);border:1px solid var(--line);color:var(--fg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.btn svg{width:19px;height:19px;flex:none}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,var(--pa),color-mix(in srgb,var(--pa) 55%,var(--pb)));color:#fff;border-color:transparent;box-shadow:0 12px 26px color-mix(in srgb,var(--pa) 40%,transparent)}
+#locExtra .row .btn{flex:1}
+.chip{border-radius:999px}
+.qrbox{position:relative;margin:14px;width:calc(100% - 28px);padding:16px;background:#fff;border:0;border-radius:26px;box-shadow:0 22px 50px color-mix(in srgb,var(--pa) 35%,transparent)}
+.qrbox::before{content:"";position:absolute;inset:-14px;pointer-events:none;--c:var(--accent);background:
+  linear-gradient(var(--c),var(--c)) 0 0/30px 3px,linear-gradient(var(--c),var(--c)) 0 0/3px 30px,
+  linear-gradient(var(--c),var(--c)) 100% 0/30px 3px,linear-gradient(var(--c),var(--c)) 100% 0/3px 30px,
+  linear-gradient(var(--c),var(--c)) 0 100%/30px 3px,linear-gradient(var(--c),var(--c)) 0 100%/3px 30px,
+  linear-gradient(var(--c),var(--c)) 100% 100%/30px 3px,linear-gradient(var(--c),var(--c)) 100% 100%/3px 30px;background-repeat:no-repeat}
+.short{border-radius:999px;padding:6px 26px;font-size:22px;letter-spacing:.05em;background:rgba(255,255,255,.88);box-shadow:0 6px 16px var(--shadow)}
+.payload{letter-spacing:.04em}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.actions .btn{flex-direction:column;gap:6px;border-radius:22px;padding:14px 6px;font-size:13px;line-height:1.2;text-align:center}
+.lux{max-width:none;gap:12px;margin-top:20px}
+.drawer{background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:22px}
+#gallery button{color:var(--fg);border-color:var(--line);background:var(--soft)}
+footer{border-top:1px solid var(--line)}
+@media (max-width:560px){.card{padding:18px;border-radius:26px}.mark{font-size:28px}}
+@media print{
+  body::after,.lux,#patName,.drawer,.tbtn{display:none!important}
+  #printer{border:0!important;border-radius:0;backdrop-filter:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--pb)"/></linearGradient></defs><path d="M34 13c-3-4-9-5-14-3-6 2-6 9 0 11l8 3c6 2 6 9 0 11-5 2-11 1-14-3" fill="none" stroke="url(#lg)" stroke-width="7" stroke-linecap="round"/></svg><div class="mark">SOUMY<b>Q</b></div></div>
+    <button type="button" class="tbtn" id="thm" aria-label="Switch light or dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z"/></svg></button>
+  </header>
+  <div id="patSel"><select id="pat"><option value="garden">🌿 Leaf garden</option><option value="alpona">🏵️ Alpona</option><option value="blossom">🌸 Blossom</option><option value="marigold">🌼 Marigold</option><option value="peacock">🦚 Peacock</option><option value="waves">🌊 Waves</option><option value="festive">✨ Festive stars</option><option value="lotus">🪷 Lotus</option><option value="paisley">🥭 Paisley</option><option value="hearts">💖 Hearts</option><option value="butterfly">🦋 Butterfly</option><option value="sunflower">🌻 Sunflower</option><option value="kantha">🪡 Kantha stitch</option><option value="tulip">🌷 Tulip</option><option value="cherry">🍒 Cherry</option><option value="night">🌙 Starry night</option><option value="confetti">🎉 Confetti</option><option value="jaali">💠 Royal jaali</option><option value="rangoli">🔆 Rangoli</option><option value="mandala">🕉️ Mandala</option><option value="strawberry">🍓 Strawberry</option><option value="lavender">💜 Lavender</option><option value="citrus">🍊 Citrus</option><option value="snowflake">❄️ Snowflake</option><option value="deco">🏛️ Art deco</option><option value="chevron">🔶 Chevron</option><option value="mix">🎨 Every page different</option><option value="custom">🎨 My design</option></select></div>
+  <div class="lux">
+    <button type="button" id="bChange">Change</button>
+    <button type="button" id="bSelect" aria-expanded="false">Select</button>
+    <button type="button" id="bCustom" aria-expanded="false">Custom</button>
+  </div>
+  <p id="patName"></p>
+  <div class="drawer" id="dSelect" hidden><div id="gallery"></div></div>
+  <div class="drawer" id="dCustom" hidden><div id="custom">
+    <div><label for="cColor">My colour</label><input type="color" id="cColor" value="#7a1f3d"></div>
+    <div><label for="cImg">My picture as border</label><input type="file" id="cImg" accept="image/*"></div>
+    <button type="button" class="btn" id="cMix">Different pattern on every page</button>
+  </div></div>
+  <nav id="tabs" role="tablist" aria-label="QR type"></nav>
+
+  <h1 id="title"></h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="grid">
+    <section class="card" aria-label="Details">
+      <div id="forms"></div>
+      <div id="extra"></div>
+    </section>
+    <section class="card" aria-label="QR code" id="previewCard">
+      <div class="qrwrap">
+        <div class="qrbox" id="qrbox"><img id="qr" alt="QR code" hidden><div class="empty" id="empty">Fill in the details to see your code.</div></div>
+        <div class="short" id="short"></div>
+        <div class="payload" id="payload"></div>
+        <div class="opts">
+          <div><label for="ecc">Error correction</label>
+            <select id="ecc"><option value="L">Low</option><option value="M" selected>Medium</option><option value="Q">Quartile</option><option value="H">High</option></select></div>
+          <div><label for="px">Saved size</label>
+            <select id="px"><option value="8">Small</option><option value="12" selected>Medium</option><option value="16">Large</option><option value="24">Extra large</option></select></div>
+        </div>
+        <div class="actions"><button class="btn" id="dl" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Download PNG</span></button><button class="btn" id="pl" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></svg><span>Print label</span></button><button class="btn primary" id="bk" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Bulk generate</span></button></div>
+        <button class="btn" id="copy" type="button" disabled>Copy QR text</button>
+        <p class="hint">If the download does not start, press and hold the code and save the image.</p>
+        <div class="err" id="err" hidden></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="printer" aria-label="Print labels">
+    <h2>Print labels on A4</h2>
+    <div class="popts">
+      <div><label for="per">Labels per page</label><select id="per"><option value="2x3">6 (2 × 3)</option><option value="3x4">12 (3 × 4)</option><option value="3x5">15 (3 × 5)</option><option value="4x5">20 (4 × 5)</option><option value="4x6">24 (4 × 6)</option><option value="4x7">28 (4 × 7)</option><option value="5x7">35 (5 × 7)</option><option value="5x8">40 (5 × 8)</option><option value="6x8">48 (6 × 8)</option><option value="6x9">54 (6 × 9)</option></select></div>
+      <div id="modeBox"><label for="mode">What to print</label><select id="mode"><option value="series">Bin series (R, S, T…)</option><option value="same">Same code repeated</option></select></div>
+      <div id="copiesBox"><label for="copies" id="copiesLabel">Copies</label><input id="copies" inputmode="numeric" value="12"></div>
+      <button class="btn primary" id="print" type="button">🖨️ Print / Save PDF</button>
+    </div>
+    <p id="info"></p>
+    <div id="pages"></div>
+  </section>
+  <footer>Soumyq</footer>
+</div>
+
+<script>
+/* QR encoder: (c) 2009 Kazuhiko Arase, MIT License. "QR Code" is a registered trademark of DENSO WAVE. */
+const QRCode=(()=>{const M={};
+M['QRMode']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+return module.exports})();
+M['QRErrorCorrectLevel']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+return module.exports})();
+M['QRMaskPattern']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+return module.exports})();
+M['QRMath']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+return module.exports})();
+M['QRPolynomial']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+return module.exports})();
+M['QRRSBlock']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+return module.exports})();
+M['QRBitBuffer']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+return module.exports})();
+M['QR8bitByte']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+return module.exports})();
+M['QRUtil']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+return module.exports})();
+M['index']=(()=>{const module={exports:{}},require=p=>M[p.slice(2)];
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+return module.exports})();
+return M['index']})();
+
+
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var ECC={L:1,M:0,Q:3,H:2};
+  function makeQR(text,ecc){var q=new QRCode(0,ECC[ecc]);q.addData(unescape(encodeURIComponent(text)));q.make();return q}
+
+  /* ---------- warehouse layout (location tool) ---------- */
+  var L=function(a,b){var o=[];for(var c=a.charCodeAt(0);c<=b.charCodeAt(0);c++)o.push(String.fromCharCode(c));return o};
+  var ranges={A:[17,'R'],B:[11,'R'],C:[13,'R'],D:[20,'R'],E:[10,'R'],F:[12,'Q'],G:[11,'Q'],H:[12,'R'],FNV:[20,'S'],HVD:[5,'W'],CHL:[12,'U'],HVL:[3,'R'],DBE:[2,'R']};
+  var layout={};
+  Object.keys(ranges).forEach(function(a){var bins=L(ranges[a][1],'Z');layout[a]=[];for(var r=1;r<=ranges[a][0];r++)layout[a].push([r,bins])});
+  layout.FZR=[11,12,13,14].map(function(r){return [r,['S1','S2','S3','T1','T2','T3','Z1','Z2','Z3']]}).concat([[15,['T1']]]);
+  layout.O=[];for(var r=1;r<=7;r++){var b=[];L('S','Z').forEach(function(l){for(var n=1;n<=6;n++)b.push(l+n)});layout.O.push([r,b])}
+  var aisleOrder=['A','B','C','D','E','F','G','H','FNV','HVD','CHL','HVL','DBE','FZR','O'];
+  function flat(a){var o=[];(layout[a]||[]).forEach(function(p){p[1].forEach(function(x){o.push([String(p[0]),x])})});return o}
+  function idx(a,r,b){var f=flat(a);for(var i=0;i<f.length;i++)if(f[i][0]===r&&f[i][1]===b)return i;return -1}
+
+  /* ---------- helpers ---------- */
+  function clean(v){return String(v||'').replace(/\s+/g,' ').trim()}
+  function up(v){return clean(v).toUpperCase()}
+  function wifiEsc(s){return s.replace(/([\\;,:"])/g,'\\$1')}
+  function vEsc(s){return s.replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n')}
+
+  /* ---------- tool definitions ---------- */
+  var PRODUCE=[{"g": "Potatoes (Alo)", "n": "Alo", "c": "1108", "d": "2026-12-17", "s": "000463"}, {"g": "Potatoes (Alo)", "n": "Chandramuki (Potato)", "c": "8532", "d": "2026-12-17", "s": "000631"}, {"g": "Potatoes (Alo)", "n": "Baby Alo", "c": "1107", "d": "2026-12-15", "s": "000130"}, {"g": "Potatoes (Alo)", "n": "Organic Alo", "c": "8288", "d": "2026-12-13", "s": ""}, {"g": "Potatoes (Alo)", "n": "Organic Baby Alo", "c": "10857", "d": "2026-12-16", "s": ""}, {"g": "Potatoes (Alo)", "n": "Sweet Alu (Sweet Potato)", "c": "1128", "d": "2026-12-17", "s": "000103"}, {"g": "Onions, Garlic & Ginger", "n": "Onion", "c": "2116", "d": "2026-12-16", "s": "000781"}, {"g": "Onions, Garlic & Ginger", "n": "Minimal Onion", "c": "175981", "d": "2026-12-17", "s": "01"}, {"g": "Onions, Garlic & Ginger", "n": "Garlic", "c": "9125", "d": "2026-12-17", "s": "000542"}, {"g": "Onions, Garlic & Ginger", "n": "Ginger", "c": "3795", "d": "2026-12-16", "s": "000254"}, {"g": "Other Vegetables", "n": "Coccinia (Ivy Gourd / Kundru)", "c": "4597", "d": "2026-12-16", "s": "000081"}, {"g": "Other Vegetables", "n": "Carrot", "c": "1036", "d": "2026-12-16", "s": "000085"}, {"g": "Other Vegetables", "n": "Singal Brinjal (Eggplant)", "c": "3967", "d": "2026-12-17", "s": "000159"}, {"g": "Other Vegetables", "n": "Green Chilli", "c": "1041", "d": "2026-12-17", "s": "000157"}, {"g": "Other Vegetables", "n": "Organic Lady Finger (Okra)", "c": "16373", "d": "2026-12-14", "s": ""}, {"g": "Other Vegetables", "n": "Lady Finger (Okra)", "c": "4599", "d": "2026-12-15", "s": "000163"}, {"g": "Fruits / Coconut", "n": "Tender Coconut", "c": "1296", "d": "2026-12-14", "s": "0321"}];
+  PRODUCE=PRODUCE.concat([["1051", "Coriander Leaves"], ["1121", "Spinach Leaf"], ["1288", "Spring Onion"], ["6331", "Fenugreek"], ["1092", "Mint Leaves"], ["76307", "Jute Leaves"], ["3059", "Mustard Leaves"], ["15029", "Bathua Leaves"], ["990", "Green Amaranthus"], ["993", "Red Amaranthus"], ["10843", "Water Spinach"], ["7460", "Malabar Spinach"]].map(function(a){return {g:'Leafy greens',n:a[1],c:a[0],t:'a',d:'',s:''}}));
+  var TOOLS=[
+   {id:'location',name:'Location',title:'Warehouse location',sub:'POD, aisle, rack and bin become one scannable label.',
+    fields:[
+     {id:'pod',label:'POD ID',value:'1391896',mono:1,full:1,req:1,inputmode:'numeric'},
+     {id:'aisle',label:'Aisle',value:'A',mono:1,req:1,list:'aisles'},
+     {id:'rack',label:'Rack',value:'1',mono:1,req:1,inputmode:'numeric'},
+     {id:'bin',label:'Bin',value:'R',mono:1,full:1,req:1,list:'bins'}],
+    norm:up,
+    build:function(v){return v.pod+' AISLE '+v.aisle+' RACK '+v.rack+' BIN '+v.bin},
+    label:function(v){return v.aisle+' - '+v.rack+' - '+v.bin}},
+   {id:'greens',name:'Greens sheet',title:'Greens label sheet',sub:'All your leaves for several dates. With 48 per page, each sheet holds four dates.',
+    bulk:1,
+    fields:[
+     {id:'ty',label:'Type',type:'select',opts:[['a','a'],['b','b']],value:'a'},
+     {id:'days',label:'Number of dates',value:'4',inputmode:'numeric'},
+     {id:'dt',label:'Start date',type:'date',value:'',full:1,req:1},
+     {id:'items',label:'Items: code, name',type:'textarea',value:'1051, Coriander Leaves\n1121, Spinach Leaf\n1288, Spring Onion\n6331, Fenugreek\n1092, Mint Leaves\n76307, Jute Leaves\n3059, Mustard Leaves\n15029, Bathua Leaves\n990, Green Amaranthus\n993, Red Amaranthus\n10843, Water Spinach\n7460, Malabar Spinach',full:1,req:1}],
+    raw:{days:1,dt:1,items:1}},
+   {id:'fnv',name:'FNV item',title:'FNV item label',sub:'Pick a category and item, or type a code. Turn on a serial so identical items are never scanned as the same one.',
+    fields:[
+     {id:'cat',label:'Category',type:'select',full:1,opts:[['','All categories'],['Potatoes (Alo)','Potatoes (Alo)'],['Onions, Garlic & Ginger','Onions, Garlic & Ginger'],['Other Vegetables','Other Vegetables'],['Fruits / Coconut','Fruits / Coconut'],['Leafy greens','Leafy greens']],value:''},
+     {id:'item',label:'Item',type:'select',full:1,opts:[['','Type a code myself']].concat(PRODUCE.map(function(p,i){return [String(i),p.n]})),value:''},
+     {id:'print',label:'Labels to print',type:'select',full:1,opts:[['one','This item only'],['dated','Whole category, with the date below'],['scanned','Whole category, exactly as scanned']],value:'one'},
+     {id:'ty',label:'Type',type:'select',opts:[['b','b'],['a','a']],value:'b'},
+     {id:'it',label:'Item code',value:'5733',mono:1,req:1,inputmode:'numeric',ph:'5733'},
+     {id:'dt',label:'Date',type:'date',value:'',full:1,req:1},
+     {id:'sr',label:'Add a serial number (optional)',type:'check',value:'',full:1},
+     {id:'s0',label:'Starting serial',value:'1',inputmode:'numeric'},
+     {id:'cp',label:'Copies',value:'1',inputmode:'numeric'}],
+    raw:{it:1,dt:1,s0:1,cp:1},
+    list:function(v){
+      var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v.dt);
+      if(!m||!/^\d+$/.test(v.it))return [];
+      var base=v.ty+'_'+v.it+'_'+m[3]+'-'+m[2]+'-'+m[1];
+      if(!v.sr)return [base];
+      var s=parseInt(v.s0,10);if(isNaN(s)||s<0)s=1;
+      var n=parseInt(v.cp,10);if(isNaN(n)||n<1)n=1;n=Math.min(n,300);
+      var out=[];for(var i=0;i<n;i++){var x=String(s+i);var w=/^0\d/.test(v.s0)?v.s0.length:6;while(x.length<w)x='0'+x;out.push(base+'_'+x)}
+      return out;
+    }},
+   {id:'text',name:'Text',title:'Plain text',sub:'Any words, numbers or codes.',
+    fields:[{id:'t',label:'Text',type:'textarea',value:'SOUMYQ',full:1,req:1}],
+    build:function(v){return v.t}},
+   {id:'link',name:'Link',title:'Website link',sub:'Opens the page when scanned.',
+    fields:[{id:'u',label:'Web address',value:'soumyq.com',full:1,req:1,inputmode:'url',ph:'example.com'}],
+    build:function(v){return /^[a-z][a-z0-9+.-]*:/i.test(v.u)?v.u:'https://'+v.u}},
+   {id:'wifi',name:'Wi-Fi',title:'Wi-Fi network',sub:'Scan to join without typing the password.',
+    fields:[
+     {id:'ssid',label:'Network name',value:'Soumyq Guest',full:1,req:1},
+     {id:'pw',label:'Password',value:'',full:1},
+     {id:'sec',label:'Security',type:'select',opts:[['WPA','WPA / WPA2 / WPA3'],['WEP','WEP'],['nopass','None']],value:'WPA'},
+     {id:'hid',label:'Hidden network',type:'check',value:''}],
+    raw:{ssid:1,pw:1},
+    build:function(v){var open=v.sec==='nopass';return 'WIFI:T:'+(open?'nopass':v.sec)+';S:'+wifiEsc(v.ssid)+';'+(open||!v.pw?'':'P:'+wifiEsc(v.pw)+';')+(v.hid?'H:true;':'')+';'},
+    label:function(v){return v.ssid}},
+   {id:'contact',name:'Contact',title:'Contact card',sub:'Saves a name, phone and email to the address book.',
+    fields:[
+     {id:'n',label:'Full name',value:'Soumya',full:1,req:1},
+     {id:'o',label:'Company',value:''},
+     {id:'ph',label:'Phone',value:'',inputmode:'tel'},
+     {id:'em',label:'Email',value:'',inputmode:'email'},
+     {id:'w',label:'Website',value:''}],
+    raw:{n:1,o:1,ph:1,em:1,w:1},
+    build:function(v){var l=['BEGIN:VCARD','VERSION:3.0','FN:'+vEsc(v.n),'N:'+vEsc(v.n)+';;;;'];
+      if(v.o)l.push('ORG:'+vEsc(v.o));if(v.ph)l.push('TEL:'+vEsc(v.ph));if(v.em)l.push('EMAIL:'+vEsc(v.em));if(v.w)l.push('URL:'+vEsc(v.w));l.push('END:VCARD');return l.join('\n')},
+    label:function(v){return v.n}},
+   {id:'email',name:'Email',title:'Email message',sub:'Opens a new email with the fields filled in.',
+    fields:[
+     {id:'to',label:'To',value:'',full:1,req:1,inputmode:'email'},
+     {id:'su',label:'Subject',value:'',full:1},
+     {id:'bo',label:'Message',type:'textarea',value:'',full:1}],
+    raw:{to:1,su:1,bo:1},
+    build:function(v){var q=[];if(v.su)q.push('subject='+encodeURIComponent(v.su));if(v.bo)q.push('body='+encodeURIComponent(v.bo));return 'mailto:'+v.to+(q.length?'?'+q.join('&'):'')},
+    label:function(v){return v.to}},
+   {id:'phone',name:'Phone / SMS',title:'Phone call or SMS',sub:'Leave the message empty to start a call, or add one to start a text.',
+    fields:[
+     {id:'num',label:'Phone number',value:'',full:1,req:1,inputmode:'tel',ph:'+91 98765 43210'},
+     {id:'msg',label:'Message (optional)',type:'textarea',value:'',full:1}],
+    raw:{num:1,msg:1},
+    build:function(v){var n=v.num.replace(/[^\d+]/g,'');return v.msg?'SMSTO:'+n+':'+v.msg:'tel:'+n},
+    label:function(v){return v.num}},
+   {id:'bulk',name:'Bulk list',title:'Bulk list',sub:'One code per line. Each line becomes its own QR code.',
+    bulk:1,
+    fields:[{id:'lines',label:'One entry per line',type:'textarea',value:'1391896 AISLE A RACK 1 BIN R\n1391896 AISLE A RACK 1 BIN S\n1391896 AISLE A RACK 1 BIN T',full:1,req:1}],
+    raw:{lines:1}}
+  ];
+  var byId={};TOOLS.forEach(function(t){byId[t.id]=t});
+
+  /* ---------- build UI ---------- */
+  var active=TOOLS[0];
+  var recent=[];
+  var dl=document.createElement('datalist');dl.id='aisles';dl.innerHTML=aisleOrder.map(function(a){return '<option value="'+a+'">'}).join('');
+  var dl2=document.createElement('datalist');dl2.id='bins';
+  document.body.appendChild(dl);document.body.appendChild(dl2);
+
+  var ICON={"location": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>", "greens": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 19c0-9 5-14 15-14 0 10-5 15-14 15\"/><path d=\"M5 19 14 10\"/></svg>", "fnv": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z\"/><path d=\"M4 7.5 12 12l8-4.5M12 12v9\"/></svg>", "text": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 6h14M12 6v13\"/></svg>", "link": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1\"/><path d=\"M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/></svg>", "wifi": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0\"/><circle cx=\"12\" cy=\"19.5\" r=\"1\" fill=\"currentColor\"/></svg>", "contact": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7\"/></svg>", "email": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"m4 7 8 6 8-6\"/></svg>", "phone": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z\"/></svg>", "bulk": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>"};
+  var tabs=$('tabs');
+  TOOLS.forEach(function(t){
+    var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.innerHTML=(ICON[t.id]||'')+'<span></span>';b.lastChild.textContent=t.name;b.dataset.id=t.id;
+    b.onclick=function(){location.hash=t.id;select(t.id)};tabs.appendChild(b);
+  });
+
+  TOOLS.forEach(function(t){
+    var f=document.createElement('div');f.className='fields';f.id='form-'+t.id;f.hidden=true;
+    t.fields.forEach(function(fd){
+      var w=document.createElement('div');if(fd.full)w.className='full';
+      var id='f-'+t.id+'-'+fd.id, h='';
+      if(fd.type==='check'){
+        h='<label class="chk" for="'+id+'"><input type="checkbox" id="'+id+'"> '+fd.label+'</label>';
+      }else{
+        h='<label for="'+id+'">'+fd.label+'</label>';
+        if(fd.type==='textarea')h+='<textarea id="'+id+'" placeholder="'+(fd.ph||'')+'"></textarea>';
+        else if(fd.type==='select')h+='<select id="'+id+'">'+fd.opts.map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>'}).join('')+'</select>';
+        else h+='<input id="'+id+'"'+(fd.type==='date'?' type="date"':'')+' class="'+(fd.mono?'mono':'')+'" autocomplete="off" placeholder="'+(fd.ph||'')+'"'+(fd.list?' list="'+fd.list+'"':'')+(fd.inputmode?' inputmode="'+fd.inputmode+'"':'')+'>';
+      }
+      w.innerHTML=h;f.appendChild(w);
+    });
+    $('forms').appendChild(f);
+    t.fields.forEach(function(fd){
+      var el=$('f-'+t.id+'-'+fd.id);
+      if(fd.type==='check')el.checked=!!fd.value;else el.value=fd.value;
+      el.addEventListener('input',function(){update()});
+      el.addEventListener('change',function(){update();if(t.id==='location')remember()});
+    });
+  });
+  try{var p=localStorage.getItem('soumyq-pod');if(p)$('f-location-pod').value=p}catch(e){}
+  (function(){var d=new Date(),z=function(n){return (n<10?'0':'')+n};$('f-fnv-dt').value=$('f-greens-dt').value=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())})();
+
+  /* location extras */
+  $('extra').innerHTML='<div id="locExtra" hidden><div class="status" id="status" role="status"></div>'+
+   '<div class="row"><button class="btn" id="prev" type="button">&larr; Previous</button><button class="btn primary" id="next" type="button">Next &rarr;</button></div>'+
+   '<div class="recent" id="recentWrap" hidden><h2>Recent</h2><div class="chips" id="recent"></div></div></div>'+
+   '<div class="row" id="fnvExtra" hidden><button class="btn" id="sprev" type="button">&larr; Previous serial</button><button class="btn primary" id="snext" type="button">Next serial &rarr;</button></div>';
+
+  function vals(t){
+    var v={};
+    t.fields.forEach(function(fd){
+      var el=$('f-'+t.id+'-'+fd.id);
+      if(fd.type==='check')v[fd.id]=el.checked;
+      else if(t.raw&&t.raw[fd.id])v[fd.id]=el.value.replace(/\s+$/,'').replace(/^\s+/,'');
+      else if(t.norm)v[fd.id]=t.norm(el.value);
+      else v[fd.id]=(fd.type==='textarea')?el.value.replace(/\s+$/,''):clean(el.value);
+    });
+    return v;
+  }
+  function ready(t,v){return t.fields.every(function(fd){return !fd.req||String(v[fd.id]||'').length})}
+
+  /* ---------- QR ---------- */
+  function drawQR(text,scale,ecc){
+    var q=makeQR(text,ecc);
+    var n=q.getModuleCount(),quiet=4,size=(n+quiet*2)*scale;
+    var c=document.createElement('canvas');c.width=c.height=size;
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,size,size);x.fillStyle='#000';
+    for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+quiet)*scale,(r+quiet)*scale,scale,scale);
+    return c.toDataURL('image/png');
+  }
+
+  function showEmpty(msg){
+    $('qr').hidden=true;$('qr').removeAttribute('src');$('empty').hidden=false;$('empty').textContent=msg;
+    $('short').textContent='';$('payload').textContent='';$('copy').disabled=$('dl').disabled=true;$('err').hidden=true;
+  }
+
+  /* ---------- A4 label sheets ---------- */
+  var labels=[],timer=0;
+  function greensLabels(v){
+    var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v.dt);if(!m)return [];
+    var items=v.items.split('\n').map(function(l){return /^\s*([A-Za-z0-9-]+)\s*[,\t]\s*(.+?)\s*$/.exec(l)}).filter(Boolean);
+    var n=Math.min(60,Math.max(1,parseInt(v.days,10)||1)),out=[],z=function(x){return (x<10?'0':'')+x};
+    for(var i=0;i<n;i++){
+      var d=new Date(+m[1],+m[2]-1,+m[3]+i,12),date=z(d.getDate())+'-'+z(d.getMonth()+1)+'-'+d.getFullYear();
+      items.forEach(function(it){out.push({code:v.ty+'_'+it[1]+'_'+date,title:it[2],band:i%4})});
+    }
+    return out;
+  }
+  function setLabels(list){labels=list;clearTimeout(timer);timer=setTimeout(drawPages,150)}
+  function svg(text,ecc){
+    var q=makeQR(text,ecc),n=q.getModuleCount(),d='';
+    for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+4)+' '+(r+4)+'h1v1h-1z';
+    return '<svg viewBox="0 0 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>';
+  }
+  function drawPages(){
+    clearTimeout(timer);
+    var box=$('pages'),g=$('per').value.split('x').map(Number),c=g[0],r=g[1],size=c*r,ecc=$('ecc').value;
+    var list=labels.slice(0,960),mode=$('pat').value,names=Array.prototype.map.call($('pat').options,function(o){return o.value}).filter(function(x){return x!=='mix'&&x!=='custom'});
+    var fs={2:['6.6mm','4.4mm'],3:['4.2mm','2.9mm'],4:['3.1mm','2.1mm'],5:['2.6mm','1.8mm'],6:['2.3mm','1.65mm']}[c];
+    box.textContent='';
+    for(var i=0;i<list.length;i+=size){
+      var page=document.createElement('div');page.className='a4'+(c>=5||r>=7?' dense':'');
+      page.style.cssText='--c:'+c+';--r:'+r+';--fs:'+fs[0]+';--cs:'+fs[1];
+      page.dataset.pat=mode==='mix'?names[(i/size)%names.length]:mode;
+      list.slice(i,i+size).forEach(function(it){
+        var el=document.createElement('div');el.className='lbl band'+(it.band||0);
+        el.innerHTML='<div class="lname"></div><div class="lqr"></div><div class="lcode"></div>';
+        el.children[0].textContent=it.title;el.children[2].textContent=it.code;
+        try{el.children[1].innerHTML=svg(it.code,ecc)}catch(e){el.children[1].textContent='Too long'}
+        page.appendChild(el);
+      });
+      box.appendChild(page);
+    }
+    $('info').textContent=list.length?list.length+' labels on '+box.children.length+' page(s). Print at 100% scale with Background graphics on.'+(labels.length>960?' Only the first 960 labels are shown.':''):'Fill in the details above to get labels.';
+    fit();
+  }
+  function fit(){$('pages').style.zoom=Math.min(1,($('printer').clientWidth-42)/794)||1}
+
+  function update(){
+    var t=active,v=vals(t),err=$('err');
+    var isLoc=t.id==='location',isBulk=!!t.bulk;
+    $('locExtra').hidden=!isLoc;$('fnvExtra').hidden=!(t.id==='fnv'&&v.sr);
+    $('previewCard').hidden=isBulk;
+    $('copiesBox').hidden=isBulk||!!(t.id==='fnv'&&v.sr);
+    $('modeBox').hidden=!isLoc;
+    $('copiesLabel').textContent=isLoc&&$('mode').value==='series'?'How many bins':'Copies';
+    if(isLoc){
+      var bl=flat(v.aisle).filter(function(p){return !v.rack||p[0]===v.rack}).map(function(p){return p[1]}).filter(function(x,i,a){return a.indexOf(x)===i});
+      dl2.innerHTML=bl.map(function(b){return '<option value="'+b+'">'}).join('');
+    }
+    var ecc=$('ecc').value;err.hidden=true;
+    if(t.id==='greens'){setLabels(ready(t,v)?greensLabels(v):[]);return}
+    if(isBulk){
+      setLabels(v.lines.split('\n').map(function(s){return s.trim()}).filter(Boolean).map(function(s,i){return {code:s,title:'No. '+(i+1)}}));
+      return;
+    }
+    if(!ready(t,v)){
+      showEmpty('Fill in the details to see your code.');setLabels([]);
+      if(isLoc){$('status').className='status';$('status').innerHTML='<span class="dot"></span>Fill in all four fields.';$('prev').disabled=$('next').disabled=true}
+      return;
+    }
+    var all=t.list?t.list(v):null;
+    if(t.list&&!all.length){showEmpty('Enter the item code as digits only and pick a date.');setLabels([]);return}
+    var payload=all?all[0]:t.build(v);
+    try{
+      $('qr').src=drawQR(payload,parseInt($('px').value,10),ecc);$('qr').hidden=false;$('empty').hidden=true;err.hidden=true;
+    }catch(e){showEmpty('That is too much data for one QR code. Shorten it or lower the error correction.');err.hidden=false;err.textContent='Too much data for one code.';setLabels([]);return}
+    $('short').textContent=t.label?t.label(v):'';
+    $('payload').textContent=payload;$('copy').disabled=$('dl').disabled=false;
+    var title=t.label?t.label(v):(t.id==='fnv'?'Item '+v.it:t.name),out=[];
+    if(all&&all.length>1)out=all.map(function(s){return {code:s,title:title}});
+    else{var k=Math.min(300,Math.max(1,parseInt($('copies').value,10)||1));while(out.length<k)out.push({code:payload,title:title})}
+    if(isLoc&&$('mode').value==='series'){
+      var all2=flat(v.aisle),at=idx(v.aisle,v.rack,v.bin);
+      if(at>=0)out=all2.slice(at,at+out.length).map(function(p){var w={pod:v.pod,aisle:v.aisle,rack:p[0],bin:p[1]};return {code:t.build(w),title:t.label(w)}});
+    }
+    if(t.id==='fnv'){
+      var known=PRODUCE.filter(function(p){return p.c===v.it})[0];
+      if(known)out.forEach(function(o){o.title=known.n});
+      if(v.print!=='one'){
+        var dm=/^(\d{4})-(\d\d)-(\d\d)$/.exec(v.dt);
+        var pool=PRODUCE.filter(function(p){return !v.cat||p.g===v.cat});
+        out=pool.map(function(p){var own=v.print==='scanned'&&p.d,d=(p.d||'').split('-'),date=own?d[2]+'-'+d[1]+'-'+d[0]:dm[3]+'-'+dm[2]+'-'+dm[1];return {title:p.n,code:(p.t||'b')+'_'+p.c+'_'+date+(p.s?'_'+p.s:'')}});
+      }
+      if(known)$('short').textContent=known.n;
+    }
+    setLabels(out);
+    if(isLoc){
+      var i=idx(v.aisle,v.rack,v.bin),f=flat(v.aisle),st=$('status');
+      if(i>=0){st.className='status ok';st.innerHTML='<span class="dot"></span>In the standard layout.'}
+      else{st.className='status off';st.innerHTML='<span class="dot"></span>Not in the standard layout. The code still works.'}
+      $('prev').disabled=!(i>0);$('next').disabled=!(i>=0&&i<f.length-1);
+      try{localStorage.setItem('soumyq-pod',v.pod)}catch(e){}
+    }
+  }
+
+  function remember(){
+    var v=vals(byId.location);if(!ready(byId.location,v))return;
+    var t=byId.location.label(v),key=v.pod+'|'+t;
+    recent=recent.filter(function(r){return r.key!==key});recent.unshift({key:key,t:t,v:v});recent=recent.slice(0,10);
+    var w=$('recent');w.innerHTML='';
+    recent.forEach(function(r){var b=document.createElement('button');b.type='button';b.className='btn chip';b.textContent=r.t;
+      b.onclick=function(){['pod','aisle','rack','bin'].forEach(function(k){$('f-location-'+k).value=r.v[k]});update()};w.appendChild(b)});
+    $('recentWrap').hidden=false;
+  }
+  function step(d){
+    var v=vals(byId.location),f=flat(v.aisle),i=idx(v.aisle,v.rack,v.bin),j=i+d;
+    if(i<0||j<0||j>=f.length)return;
+    $('f-location-rack').value=f[j][0];$('f-location-bin').value=f[j][1];update();remember();
+  }
+  $('prev').onclick=function(){step(-1)};$('next').onclick=function(){step(1)};
+  function serialStep(d){
+    var s=parseInt($('f-fnv-s0').value,10);if(isNaN(s)||s<0)s=1;
+    var n=parseInt($('f-fnv-cp').value,10);if(isNaN(n)||n<1)n=1;n=Math.min(n,300);
+    var old=$('f-fnv-s0').value,x=String(Math.max(0,s+d*n));if(/^0\d/.test(old))while(x.length<old.length)x='0'+x;$('f-fnv-s0').value=x;update();
+  }
+  $('snext').onclick=function(){serialStep(1)};$('sprev').onclick=function(){serialStep(-1)};
+  $('f-fnv-item').addEventListener('change',function(){
+    var p=PRODUCE[this.value];if(!p||this.value==='')return;
+    $('f-fnv-ty').value=p.t||'b';$('f-fnv-it').value=p.c;if(p.d)$('f-fnv-dt').value=p.d;
+    $('f-fnv-sr').checked=!!p.s;$('f-fnv-s0').value=p.s||'1';$('f-fnv-cp').value='1';update();
+  });
+  $('f-fnv-it').addEventListener('input',function(){$('f-fnv-item').value=''});
+  var mine=document.createElement('style'),myImg='';document.head.appendChild(mine);
+  function buildMine(){
+    var c=$('cColor').value,base=getComputedStyle(probe).getPropertyValue('--pat');
+    mine.textContent='[data-pat=custom]{--pat:'+(myImg?'url("'+myImg+'")':base)+';--pa:'+c+';--pb:color-mix(in srgb,'+c+' 60%,#000);--psoft:color-mix(in srgb,'+c+' 7%,#fff)}';
+  }
+  var probe=document.createElement('div');probe.dataset.pat='garden';probe.hidden=true;document.body.appendChild(probe);
+  function usePattern(p){
+    if(p!=='custom'&&p!=='mix')probe.dataset.pat=p;
+    $('pat').value=p;$('pat').dispatchEvent(new Event('change'));
+  }
+  function useMine(){buildMine();usePattern('custom')}
+  function showName(){
+    var o=$('pat').options[$('pat').selectedIndex];$('patName').textContent='Now using: '+o.text;
+    Array.prototype.forEach.call($('gallery').children,function(b){b.setAttribute('aria-pressed',String(b.dataset.value===$('pat').value))});
+  }
+  Array.prototype.forEach.call($('pat').options,function(o){
+    if(o.value==='custom'||o.value==='mix')return;
+    var b=document.createElement('button');b.type='button';b.dataset.value=o.value;b.innerHTML='<i data-pat="'+o.value+'"></i>';
+    b.appendChild(document.createTextNode(o.text.replace(/^\S+\s/,'')));b.onclick=function(){usePattern(o.value)};$('gallery').appendChild(b);
+  });
+  function drawer(btn,panel){
+    var open=$(panel).hidden;
+    ['Select','Custom'].forEach(function(n){$('d'+n).hidden=true;$('b'+n).setAttribute('aria-expanded','false')});
+    $(panel).hidden=!open;$(btn).setAttribute('aria-expanded',String(open));
+  }
+  $('bSelect').onclick=function(){drawer('bSelect','dSelect')};
+  $('bCustom').onclick=function(){drawer('bCustom','dCustom')};
+  $('bChange').onclick=function(){
+    var v=Array.prototype.map.call($('gallery').children,function(b){return b.dataset.value});
+    usePattern(v[(v.indexOf($('pat').value)+1)%v.length]);
+  };
+  $('cMix').onclick=function(){usePattern('mix')};
+  $('cColor').addEventListener('input',useMine);
+  $('cImg').addEventListener('change',function(){
+    var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){myImg=r.result;useMine()};r.readAsDataURL(f);
+  });
+  $('pat').addEventListener('change',showName);
+  function applyPattern(){var p=$('pat').value;document.body.dataset.pat=p==='mix'?'garden':p;document.documentElement.dataset.pat=document.body.dataset.pat}
+  try{var sp=localStorage.getItem('soumyq-pat');if(sp)$('pat').value=sp}catch(e){}
+  if(!$('pat').value||$('pat').value==='custom')$('pat').value='garden';
+  if($('pat').value!=='mix')probe.dataset.pat=$('pat').value;
+  showName();
+  applyPattern();
+  $('pat').addEventListener('change',function(){applyPattern();drawPages();try{localStorage.setItem('soumyq-pat',$('pat').value)}catch(e){}});
+  $('per').addEventListener('change',drawPages);$('mode').addEventListener('change',update);$('copies').addEventListener('input',update);
+  $('print').onclick=function(){drawPages();window.print()};
+  window.addEventListener('beforeprint',function(){if(timer)drawPages();});
+  window.addEventListener('resize',fit);
+  $('dl').onclick=function(){var a=document.createElement('a');a.href=$('qr').src;a.download='soumyq-qr.png';document.body.appendChild(a);a.click();a.remove()};
+  $('ecc').addEventListener('change',update);$('px').addEventListener('change',update);
+
+  $('copy').onclick=function(){
+    var tx=$('payload').textContent,b=$('copy');
+    function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy QR text'},1200)}
+    function sel(){var r=document.createRange();r.selectNodeContents($('payload'));var s=getSelection();s.removeAllRanges();s.addRange(r)}
+    try{navigator.clipboard.writeText(tx).then(done,sel)}catch(e){sel()}
+  };
+
+  function select(id){
+    active=byId[id]||TOOLS[0];
+    $('per').value=active.id==='greens'?'6x8':'3x4';
+    Array.prototype.forEach.call(tabs.children,function(b){b.setAttribute('aria-selected',String(b.dataset.id===active.id))});
+    TOOLS.forEach(function(t){$('form-'+t.id).hidden=(t!==active)});
+    $('title').textContent=active.title;$('sub').textContent=active.sub;
+    update();
+  }
+  $('f-fnv-cat').addEventListener('change',function(){
+    var g=this.value,s=$('f-fnv-item');s.innerHTML='';s.add(new Option('Type a code myself',''));
+    PRODUCE.forEach(function(p,i){if(!g||p.g===g)s.add(new Option(p.n+' \u00b7 '+p.c,String(i)))});
+    s.value='';update();
+  });
+  $('pl').onclick=function(){$('print').click()};
+  $('bk').onclick=function(){location.hash='bulk';select('bulk');window.scrollTo({top:0,behavior:'smooth'})};
+  try{var th=localStorage.getItem('soumyq-theme');if(th)document.documentElement.dataset.theme=th}catch(e){}
+  $('thm').onclick=function(){var r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('soumyq-theme',r.dataset.theme)}catch(e){}};
+  window.addEventListener('hashchange',function(){select(location.hash.replace('#',''))});
+  select(location.hash.replace('#','')||'location');
+  remember();
+})();
+</script>
+
+</body>
+</html>
